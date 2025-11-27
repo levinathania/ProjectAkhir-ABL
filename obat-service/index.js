@@ -10,24 +10,32 @@ app.use(express.json());
 // CONNECT DB
 const db = require("./config/db");
 
-db.connect(err => {
-  if (err) {
-    console.log("Koneksi DB gagal:", err.message);
-    process.exit(1); // stop server kalau DB gagal
-  } else {
-    console.log("Connected → db_obat");
-
-    // Start server setelah DB connect
-    app.listen(3002, () => console.log("Obat Service running on port 3002"));
-  }
-});
-
 // GET daftar obat (untuk resep-service)
 app.get("/daftar", (req, res) => {
-  const sql = "SELECT nama FROM obat";
+  const sql = "SELECT nama, stok FROM obat";
   db.query(sql, (err, rows) => {
     if (err) return res.status(500).json({ error: "DB error" });
-    res.json({ daftar: rows.map(r => r.nama) });
+    res.json({
+      daftar: rows.map(r => ({
+        nama: r.nama,
+        stok: r.stok
+      }))
+    });
+  });
+});
+
+app.put("/reduce-stok", (req, res) => {
+  const { namaObat, jumlah } = req.body;
+
+  const sql = "UPDATE obat SET stok = stok - ? WHERE nama = ? AND stok >= ?";
+  db.query(sql, [jumlah, namaObat, jumlah], (err, result) => {
+    if (err) return res.status(500).json({ error: "DB error" });
+
+    if (result.affectedRows === 0) {
+      return res.status(400).json({ error: "Stok tidak cukup atau obat tidak ada" });
+    }
+
+    res.json({ success: true, message: "Stok obat berhasil dikurangi" });
   });
 });
 
